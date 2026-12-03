@@ -12,6 +12,7 @@ The training domain: exercises, their shared links and reviews, immutable traini
 - `randomizer.py` + `schemas.py`: picks exercises for `/exercises/random/` and checks its query parameters
 - `exceptions.py`: `ExerciseArchived` (409)
 - `admin.py`: Django admin pages; nothing can be deleted, plans are view-only
+- `seeding.py` + `management/commands/seed_exercises.py`: the seeder; `schemas.py` (`SeedData`) checks the seed file
 
 ## Local Contracts
 
@@ -19,6 +20,8 @@ The training domain: exercises, their shared links and reviews, immutable traini
 - `ExerciseLink` is one row per url, shared through `ExerciseExerciseLink`. Detaching removes only the relation
 - Plans are immutable and never deleted: editing saves a new plan with `source_plan`. A plan containing an archived exercise can't be copied until it is restored, but can be favourited
 - Favourites are personal to each admin and never inherited by a copy
+- Seeder: `python manage.py seed_exercises [--file data/exercises.json] [--owner oleksandr]` creates the file's exercises, then its plans (MANUAL, owned by `--owner`, exercises by name in order). Matching is by name ignoring case: existing exercises (archived too) and plans are skipped and never updated. All or nothing: a missing owner, an unknown or archived exercise in a plan, or an invalid file saves nothing
+- `data/exercises.json` is git-ignored like all of `data/` (also excluded from the Docker image, visible through the `.:/app` mount), so tests build their own seed files
 - List filters apply only to `list`, so archived exercises and old plan versions stay reachable by id
 
 ## Work Guidance

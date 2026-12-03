@@ -192,6 +192,13 @@
   it can still be added to or removed from favourites
 - changing an exercise's fields is allowed even when stored plans use it
 
+### Exercise seed
+
+- `python manage.py seed_exercises` loads starter exercises and plans from the local `data/exercises.json` (30 exercises
+  covering every muscle category, load category and intensity; 4 plans). Plans are MANUAL, owned by `--owner`
+  (default `oleksandr`, must exist). Existing exercises and plans (matched by name, ignoring case) are skipped, never
+  updated; any error saves nothing. `make seed` runs it after `import_recipenlg`
+
 ### Exercise Links
 
 - ExerciseLink: url (unique), title, duration, thumbnail_url. One row per URL: an exercise can come from several

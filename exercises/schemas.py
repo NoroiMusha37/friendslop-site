@@ -35,3 +35,34 @@ class RandomExercisesQuery(BaseModel):
         ):
             raise ValueError("intensity_min can't be greater than intensity_max.")
         return self
+
+
+class SeedExercise(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1)
+    muscle_categories: list[MuscleCategory] = Field(min_length=1)
+    load_category: LoadCategory
+    intensity: Intensity
+
+
+class SeedPlan(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    # Exercise names, in plan order; matched ignoring case, like the unique constraint on exercises
+    exercises: list[str] = Field(min_length=1)
+
+
+class SeedData(BaseModel):
+    """Content of the seed file: exercises first, plans built from them."""
+
+    exercises: list[SeedExercise]
+    plans: list[SeedPlan] = []
+
+    @model_validator(mode="after")
+    def names_are_consistent(self) -> Self:
+        names = [exercise.name.lower() for exercise in self.exercises]
+        if len(names) != len(set(names)):
+            raise ValueError("Exercise names must be unique ignoring case.")
+        plan_names = [plan.name.lower() for plan in self.plans]
+        if len(plan_names) != len(set(plan_names)):
+            raise ValueError("Plan names must be unique ignoring case.")
+        return self

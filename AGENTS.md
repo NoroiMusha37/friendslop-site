@@ -94,6 +94,7 @@ When the user requests a durable behavior change, record it here or in the relev
 
 - REST API backend with JWT; the frontend (plain HTML/CSS/JS) lives in a separate repo
 - Domain model, roles, API behaviour and randomizer rules live in `docs/adr.md` (priority over `README.md`); record new domain/API decisions there. Step planning lives in the plan outside the repo
+- `docs/api.md` is the frontend's wire contract (every endpoint, request, response, error); any change to an endpoint, field, filter, permission or error updates it in the same step
 - Everything runs in Docker (Django + PostgreSQL 18) via Docker Compose, tests included: `docker compose run --rm web pytest`
 - Settings are read with `pydantic-settings` (`config/settings.py`, class `Env`); the database connection uses the same `POSTGRES_*` variables as Docker Compose (no `DATABASE_URL`). `YOUTUBE_API_KEY`, `RAWG_API_KEY` and `OCTO_BASE_URL` / `OCTO_API_KEY` / `OCTO_WEBHOOK_SECRET` / `OCTO_CALLBACK_URL` are required, `LOG_LEVEL` optional (INFO). `TIME_ZONE = "Europe/Kyiv"`
 - Logging goes to the console only (no files; Docker and the host keep stdout), set up in `LOGGING` in `config/settings.py`. Each module logs with `logger = logging.getLogger(__name__)`; log events worth looking back on (listed in `docs/adr.md` Logging), not routine requests
@@ -111,16 +112,17 @@ When the user requests a durable behavior change, record it here or in the relev
 - `common/AGENTS.md`: code shared by recipes, games and exercises (links + YouTube, reviews, ratings, webhook signatures)
 - `recipes/AGENTS.md`: recipes, ingredients, recipe imports from Instagram reels through Octo, and their APIs
 - `games/AGENTS.md`: games from RAWG, per-admin statuses and reviews
-- `exercises/AGENTS.md`: exercises, shared links, immutable training plans, favourites, training randomizer
+- `exercises/AGENTS.md`: exercises, shared links, immutable training plans, favourites, training randomizer, exercise seeder
 
 Owned by the root:
 
 - `config/`: settings (incl. logging) and URLs; also serves the admin-only API docs at `/api/docs/` (schema at `/api/schema/`)
 - `Dockerfile`, `docker-compose.yml`, `.dockerignore`: `web` = Django, `db` = PostgreSQL 18
-- `Makefile`: dev shortcuts over Docker Compose (`make` lists them); `db-reset` deletes the database volume
+- `Makefile`: dev shortcuts over Docker Compose (`make` lists them); `db-reset` deletes the database volume; `seed` runs `import_recipenlg` and `seed_exercises`
+- `data/` (git-ignored, not in the Docker image): local seed inputs, `RecipeNLG_dataset.csv` and `exercises.json`
 - `.env.example`: settings template; the real `.env` is git-ignored
 - `.github/workflows/ci.yml`: CI on push/PR to `dev` and `main`, runs migrations check and pytest in the Docker image
 - `conftest.py`: shared pytest fixtures (users in each status, API clients, the fake YouTube `youtube`)
 - `media/` (git-ignored): uploaded files, served by Django only when `DEBUG` is on
-- `docs/adr.md`: domain and API decisions; `README.md`: project description and how to run it
+- `docs/adr.md`: domain and API decisions; `docs/api.md`: API contract for the frontend; `README.md`: project description and how to run it
 - `CLAUDE.md`: loads this file for Claude Code; holds nothing else

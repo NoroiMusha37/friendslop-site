@@ -33,8 +33,9 @@ migration: ## Create a migration; requires name=<slug>, optional app=<label>
 admin: ## Create a superuser (approved automatically); args="..." passthrough. Testing only
 	$(COMPOSE) run --rm web python manage.py createsuperuser $(args)
 
-seed: ## Not implemented: no seed data or seeder yet (RecipeNLG import is planned)
-	@echo "make seed: not implemented yet (no seed data or seeder in the repo)" >&2; exit 1
+seed: ## Import RecipeNLG ingredients, then seed exercises and plans (needs data/RecipeNLG_dataset.csv and data/exercises.json, user oleksandr; slow)
+	$(COMPOSE) run --rm web python manage.py import_recipenlg /app/data/RecipeNLG_dataset.csv
+	$(COMPOSE) run --rm web python manage.py seed_exercises
 
 smoke: ## Check the running app answers (admin login page, no health route yet)
 	curl -fsS -o /dev/null http://localhost:8000/admin/login/

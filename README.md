@@ -79,12 +79,19 @@ Everything runs in Docker, so you only need Docker installed.
    docker compose run --rm web python manage.py migrate
    docker compose run --rm web python manage.py createsuperuser
    ```
-4. Run tests and linters inside the container:
+4. Optionally fill the database (needs the admin `oleksandr` from the previous step and the local, git-ignored files
+   `data/RecipeNLG_dataset.csv` and `data/exercises.json`; the import takes a few minutes): `make seed`, or
+   ```
+   docker compose run --rm web python manage.py import_recipenlg /app/data/RecipeNLG_dataset.csv
+   docker compose run --rm web python manage.py seed_exercises
+   ```
+   `seed_exercises` takes `--file <path>` and `--owner <username>`; it skips exercises and plans that already exist
+5. Run tests and linters inside the container:
    ```
    docker compose exec web bash
    pytest
    ruff check .
    ruff format .
    ```
-5. API docs (admins only): log in at http://localhost:8000/admin/, then open http://localhost:8000/api/docs/
-6. Stop everything (database data is kept): `make down` (or `docker compose down`)
+6. API docs (admins only): log in at http://localhost:8000/admin/, then open http://localhost:8000/api/docs/
+7. Stop everything (database data is kept): `make down` (or `docker compose down`)
