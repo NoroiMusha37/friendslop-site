@@ -4,7 +4,7 @@ from rest_framework.validators import UniqueValidator
 
 from common.links import prepare_links, save_links
 from common.serializers import LinkSerializer, RatingsMixin, ReviewSerializer
-from recipes.models import Ingredient, Recipe, RecipeComment, RecipeImage, clean_ingredient_name
+from recipes.models import Ingredient, Recipe, RecipeComment, RecipeImage, RecipeImport, clean_ingredient_name
 from recipes.signals import delete_file_after_commit
 
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
@@ -173,3 +173,27 @@ class AddImagesSerializer(serializers.Serializer):
     """Body of `POST /recipes/{id}/images/`: one or more files under `images`."""
 
     images = serializers.ListField(child=UploadedImageField(), allow_empty=False)
+
+
+class RecipeImportSerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source="author.username", read_only=True)
+
+    class Meta:
+        model = RecipeImport
+        fields = (
+            "id",
+            "url",
+            "status",
+            "error",
+            "unmatched_ingredients",
+            "recipe",
+            "author",
+            "created_at",
+        )
+        read_only_fields = (
+            "status",
+            "error",
+            "unmatched_ingredients",
+            "recipe",
+            "created_at",
+        )

@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
@@ -24,3 +25,54 @@ class RandomIngredientsQuery(BaseModel):
         if "size" in info.data and len(value) > info.data["size"]:
             raise PydanticCustomError("too_many", "More ingredients to include than `size`.")
         return value
+
+
+class OctoIngredient(BaseModel):
+    name: str
+    quantity: float | str | None = None  # a number, a phrase ("to taste") or nothing
+    unit: str | None = None
+    notes: str | None = None
+
+
+class OctoTemperature(BaseModel):
+    value: float
+    unit: Literal["C", "F"]
+
+
+class OctoStep(BaseModel):
+    order: int
+    instruction: str
+    temperature: OctoTemperature | None = None
+    duration_min: float | None = None
+
+
+class OctoRecipe(BaseModel):
+    """A recipe parsed by Octo (its `Recipe` schema); every field can be empty."""
+
+    title: str | None = None
+    servings: int | None = None
+    ingredients: list[OctoIngredient] = []
+    steps: list[OctoStep] = []
+    cooking_methods: list[str] = []
+    equipment: list[str] = []
+    total_time_min: float | None = None
+
+
+class OctoResult(BaseModel):
+    """The state of an Octo job, as `GET /api/recipes/parse/{job_id}` returns it."""
+
+    status: Literal["pending", "in_process", "success", "failed"]
+    recipe: OctoRecipe | None = None
+    error: str | None = None
+
+
+class OctoWebhook(OctoResult):
+    """Body of the webhook Octo POSTs when a job ends (only the fields we use)."""
+
+    job_id: UUID
+
+
+class OctoAccepted(BaseModel):
+    """Octo's answer to `POST /api/recipes/parse`."""
+
+    job_id: UUID

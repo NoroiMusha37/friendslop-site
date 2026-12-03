@@ -76,6 +76,34 @@
   new comment, `DELETE /recipes/{id}/comments/{comment_id}/`. A banned user's comments stay. In the Django admin panel
   comments can only be viewed and deleted
 
+### Recipe Imports
+
+- admins paste an Instagram reel url; Octo (our own parser, a separate service on the host, contract in Octo's
+  `docs/recipe-api.md`) parses it into a recipe in ~30 s to a few minutes and POSTs the result to our webhook
+- `POST /recipe-imports/` with `{"url": ...}` (admins) asks Octo and returns the import (`PENDING`). The url is stored
+  without its query string (Instagram's share button adds a different `?igsh=` each time). A url Octo refuses (not an
+  Instagram reel) gives 400 on `url`; Octo unreachable, timing out or rejecting our key gives 503 and nothing is saved
+- a reel whose import already created a recipe gives 409 with `recipe_id`; one still `PENDING` gives 409 with
+  `import_id`. A failed import, or one whose recipe was deleted since, can be sent again
+- `GET /recipe-imports/` (newest first) and `GET /recipe-imports/{id}/` (admins): url, status (`PENDING`, `SUCCESS`,
+  `FAILED`), error, unmatched ingredient names, recipe id, author, created_at
+- `POST /recipe-imports/webhook/` is called by Octo only: no login, the `X-Octo-Signature` HMAC-SHA256 of the raw body
+  with `OCTO_WEBHOOK_SECRET` is checked first (401 if wrong). A job not saved yet or unknown gives 404, so Octo sends
+  it again (its result can arrive before our import is saved). A repeated delivery changes nothing; otherwise 204
+- `POST /recipe-imports/{id}/refresh/` (admins) asks Octo for a `PENDING` import's job when the webhook never came (no
+  scheduler); a job Octo no longer has fails the import. Other imports are returned unchanged
+- a successful result creates the recipe at once (admins fix it afterwards with the usual `PATCH`):
+    - title from Octo, or `Imported recipe <shortcode>` if it found none
+    - ingredients: each name after the usual cleanup (lowercase, trimmed, single spaces) must equal an existing
+      ingredient; other names are listed in the import's `unmatched_ingredients` and stay only in the instructions. No
+      known ingredient at all fails the import
+    - cooking method: the first of Octo's methods containing a known word (bake/roast, fry/sauté, boil,
+      stew/simmer/braise, grill, steam, raw/no-cook); none gives OTHER
+    - instructions: servings and total time, ingredient lines with amounts and notes, numbered steps with temperature
+      and duration, equipment
+    - the reel url is added as one of the recipe's links
+- Octo's failure (`status: failed`) marks the import `FAILED` with Octo's error
+
 ## Ingredients
 
 - name
@@ -253,7 +281,9 @@
   API key rejected (error), links whose video was removed (info), user approved / rejected / banned / unbanned with
   the admin who did it (info), failed login with username, client address and reason (warning), rate limit hit with
   the endpoint and client address (warning), RAWG timeout, unavailable or limit reached (warning), RAWG API key rejected
-  (error)
+  (error), Octo timeout, unreachable or unavailable (warning), Octo API key rejected or request refused (error), Octo
+  webhook with a bad signature (warning, with the client address) or an unknown job (warning), recipe import created
+  a recipe or failed (info)
 
 ## Database diagram
 

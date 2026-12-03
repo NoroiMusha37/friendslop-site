@@ -30,6 +30,10 @@ class Env(BaseSettings):
     POSTGRES_PORT: int = 5432
     YOUTUBE_API_KEY: str
     RAWG_API_KEY: str
+    OCTO_BASE_URL: str
+    OCTO_API_KEY: str
+    OCTO_WEBHOOK_SECRET: str
+    OCTO_CALLBACK_URL: str
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 
@@ -187,6 +191,12 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 YOUTUBE_API_KEY = env.YOUTUBE_API_KEY
 RAWG_API_KEY = env.RAWG_API_KEY
+
+# Octo parses Instagram reels into recipes and POSTs the result to OCTO_CALLBACK_URL (see recipes/octo.py)
+OCTO_BASE_URL = env.OCTO_BASE_URL
+OCTO_API_KEY = env.OCTO_API_KEY
+OCTO_WEBHOOK_SECRET = env.OCTO_WEBHOOK_SECRET
+OCTO_CALLBACK_URL = env.OCTO_CALLBACK_URL
 
 
 # Email

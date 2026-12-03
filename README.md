@@ -38,6 +38,8 @@ Because we are too lazy to do manual data entry, the trough integrates with Thir
   slurps up the official cover art, release date, and synopsis directly from the API.
 * **YouTube API:** Looking at raw URLs is too hard for our TikTok-fried attention spans. When a YouTube link is tossed
   into an exercise, the backend automatically extracts the video title, duration, and thumbnail to make the UI pop.
+* **Octo (our own reel parser):** Paste an Instagram reel and Octo turns the video into a recipe: ingredients with
+  amounts, steps, cooking method. The recipe shows up when Octo is done.
 
 ## ⚙️ The Slop Infrastructure
 
@@ -57,7 +59,10 @@ Everything runs in Docker, so you only need Docker installed.
 
 1. Copy the example settings: `cp .env.example .env`
 2. Generate a secret key and put it into `SECRET_KEY` in `.env`, set your own `POSTGRES_PASSWORD`, and put a
-   YouTube Data API v3 key into `YOUTUBE_API_KEY` and a [RAWG API](https://rawg.io/apidocs) key into `RAWG_API_KEY`:
+   YouTube Data API v3 key into `YOUTUBE_API_KEY` and a [RAWG API](https://rawg.io/apidocs) key into `RAWG_API_KEY`.
+   Recipe imports need Octo running on the host (`make up` in the Octo repo, port 8123): put the same values as Octo's
+   `RECIPE_API_KEY` / `RECIPE_WEBHOOK_SECRET` into `OCTO_API_KEY` / `OCTO_WEBHOOK_SECRET`; the example `OCTO_BASE_URL`
+   and `OCTO_CALLBACK_URL` already fit that setup. A secret can be generated with:
    ```
    docker compose run --rm --no-deps web python -c "import secrets; print(secrets.token_urlsafe(50))"
    ```

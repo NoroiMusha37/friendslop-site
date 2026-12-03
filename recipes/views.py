@@ -1,9 +1,12 @@
+import logging
 import random
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
+from pydantic import ValidationError as PydanticValidationError
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
@@ -13,10 +16,12 @@ from accounts.permissions import IsAdmin, IsAdminOrReadOnly, IsAuthorOrAdmin, Is
 from common.query import parse_query
 from common.ratings import with_combined_rating
 from common.views import LinksMixin, ReviewsMixin
+from common.webhooks import has_valid_signature
 from recipes.filters import IngredientFilter, RecipeFilter
-from recipes.models import Ingredient, Recipe, RecipeComment, RecipeImage
+from recipes.imports import ImportConflict, apply_result, refresh_import, start_import
+from recipes.models import Ingredient, Recipe, RecipeComment, RecipeImage, RecipeImport
 from recipes.randomizers import naive, smart
-from recipes.schemas import RandomIngredientsQuery
+from recipes.schemas import OctoWebhook, RandomIngredientsQuery
 from recipes.serializers import (
     AddImagesSerializer,
     IngredientSerializer,
@@ -24,9 +29,12 @@ from recipes.serializers import (
     RecipeCreateSerializer,
     RecipeDetailSerializer,
     RecipeImageSerializer,
+    RecipeImportSerializer,
     RecipeListSerializer,
     RecipeWriteSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # Create and edit take the write fields but answer with the full recipe; this tells the API docs
@@ -235,3 +243,71 @@ class IngredientViewSet(
         ids = pick(query.size, query.include, random.Random())
         by_id = Ingredient.objects.in_bulk(ids)
         return Response({"ingredients": IngredientSerializer([by_id[i] for i in ids], many=True).data})
+
+
+class RecipeImportViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Recipes imported from Instagram reels through Octo; the recipe is created when Octo's result arrives."""
+
+    queryset = RecipeImport.objects.select_related("author")
+    serializer_class = RecipeImportSerializer
+    permission_classes = [IsAdmin]
+    lookup_value_regex = r"\d+"  # keeps `webhook/` from being read as an id
+
+    @extend_schema(
+        responses={
+            201: RecipeImportSerializer,
+            409: inline_serializer(
+                "RecipeImportConflict",
+                {
+                    "detail": serializers.CharField(),
+                    "recipe_id": serializers.IntegerField(required=False),
+                    "import_id": serializers.IntegerField(required=False),
+                },
+            ),
+        },
+    )
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            recipe_import = start_import(request.user, serializer.validated_data["url"])
+        except ImportConflict as e:
+            return Response(e.data, status=status.HTTP_409_CONFLICT)
+        return Response(self.get_serializer(recipe_import).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=None, responses=RecipeImportSerializer)
+    @action(detail=True, methods=["post"])
+    def refresh(self, request, pk=None):
+        recipe_import = refresh_import(self.get_object())
+        return Response(self.get_serializer(recipe_import).data)
+
+    @extend_schema(request=OctoWebhook, responses={204: None})
+    @action(
+        detail=False,
+        methods=["post"],
+        authentication_classes=[],
+        permission_classes=[],
+    )
+    def webhook(self, request):
+        """Called by Octo, not by people: the HMAC signature of the raw body proves the sender."""
+        if not has_valid_signature(
+            request.body,
+            request.headers.get("X-Octo-Signature", ""),
+            settings.OCTO_WEBHOOK_SECRET,
+        ):
+            logger.warning("Octo webhook with a bad signature from %s", request.META.get("REMOTE_ADDR"))
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            payload = OctoWebhook.model_validate_json(request.body)
+        except PydanticValidationError:
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+        if apply_result(payload.job_id, payload) is None:
+            # Not saved yet (the import is stored after Octo accepts it) or unknown: Octo retries on non-2xx
+            logger.warning("Octo webhook for unknown job %s", payload.job_id)
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -12,6 +12,7 @@ Code shared by recipes, games and exercises: links with YouTube info, admin revi
 - `admin.py`: `AdminOwnerInline`, limits an inline's owner dropdown to admins
 - `links.py`: link checks, saving and filling missing YouTube info; `youtube.py` + `schemas.py`: YouTube Data API client
 - `ratings.py`, `filters.py`: combined rating and sorting by rating
+- `webhooks.py`: `has_valid_signature`, the HMAC-SHA256 check of a signed webhook's raw body (used by the Octo webhook)
 - `query.py`: `parse_query`, checks query parameters with a pydantic schema and answers DRF's usual 400 (used by the randomizers)
 
 ## Local Contracts

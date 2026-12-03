@@ -154,3 +154,45 @@ class RecipeComment(models.Model):
 
     def __str__(self):
         return f"{self.author} on {self.recipe}"
+
+
+class ImportStatus(models.TextChoices):
+    PENDING = "PENDING"
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+
+
+class RecipeImport(models.Model):
+    """An Instagram reel sent to Octo to be parsed into a recipe. Octo answers later on the webhook (or the refresh
+    endpoint asks it); a successful result creates the recipe."""
+
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    url = models.URLField(max_length=500)
+    octo_job_id = models.UUIDField(unique=True)
+    status = models.CharField(
+        max_length=10,
+        choices=ImportStatus,
+        default=ImportStatus.PENDING,
+    )
+    error = models.TextField(blank=True)
+    # Parsed ingredient names that match no Ingredient; they stay only in the recipe's instructions
+    unmatched_ingredients = models.JSONField(default=list, blank=True)
+    # SET_NULL: deleting the recipe keeps the import's history, and the reel can be imported again
+    recipe = models.ForeignKey(
+        Recipe,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.url} ({self.status})"
